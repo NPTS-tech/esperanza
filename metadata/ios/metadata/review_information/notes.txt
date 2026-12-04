@@ -1,0 +1,7 @@
+Esperanza is a community services app for residents of the Esperanza neighborhood. Residents browse local service providers, see them on a map, and sign up for community events. Providers and administrators manage events and view attendance.
+
+Sign in with the demo account provided. It is a resident account.
+
+The app requires an account because event sign-ups and reminders are tied to the resident's profile. The privacy policy is public at https://esperanza.npts.tech/privacy.
+
+The app is available in English and Spanish. Use the language toggle to switch.

@@ -1,10 +1,12 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { db } from "@/lib/db";
+import { is_last_admin, user_cleanup_ops } from "@/lib/delete_user";
 
 export const auth = betterAuth({
     // Falls back to the request origin if unset; set BETTER_AUTH_URL in prod
@@ -20,12 +22,40 @@ export const auth = betterAuth({
     user: {
         // Keep the app's snake_case created_at column name.
         fields: { createdAt: "created_at" },
+        // Self-service account deletion (App Store 5.1.1(v) / Google Play). The
+        // profile page always sends the password; without one better-auth falls
+        // back to requiring a fresh session (session.freshAge, default 1 day).
+        deleteUser: {
+            enabled: true,
+            beforeDelete: async (user) => {
+                if (await is_last_admin(user.id)) {
+                    throw new APIError("BAD_REQUEST", {
+                        code: "LAST_ADMIN",
+                        message: "You are the only admin. Promote another admin before deleting your account.",
+                    });
+                }
+                // ponytail: not atomic with better-auth's own user delete that follows;
+                // if that fails the user keeps their account minus this data, and can retry.
+                await db.$transaction(user_cleanup_ops(user.id));
+            },
+        },
         additionalFields: {
             username: { type: "string", required: false, input: true },
             role: { type: "string", required: false, defaultValue: "USER", input: false },
             language_pref: { type: "string", required: false, defaultValue: "en", input: true },
             share_with_providers: { type: "boolean", required: false, defaultValue: true, input: true },
             consented_at: { type: "date", required: false, input: true },
+        },
+    },
+    databaseHooks: {
+        user: {
+            create: {
+                // Bootstraps a fresh environment (prod has no seed): whoever registers
+                // first on an empty DB becomes ADMIN. ponytail: two simultaneous first
+                // sign-ups could both get ADMIN; register right after the first deploy.
+                before: async (user) =>
+                    (await db.user.count()) === 0 ? { data: { ...user, role: "ADMIN" } } : undefined,
+            },
         },
     },
     session: {

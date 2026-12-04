@@ -1,0 +1,71 @@
+name: Mobile Release - iOS (TestFlight)
+
+on:
+  workflow_dispatch:
+    inputs:
+      create_signing:
+        description: "First run only: let match create the distribution certificate and profile"
+        type: boolean
+        default: false
+  push:
+    tags:
+      - 'v*.*.*-ios'
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+jobs:
+  release-ios:
+    name: Build & Deploy iOS IPA to TestFlight
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Sync Capacitor iOS
+        run: pnpm exec cap sync ios
+
+      - name: Set up Ruby & Fastlane
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: false
+
+      - name: Install Fastlane
+        run: gem install fastlane --no-document
+
+      - name: Run Fastlane Beta (Build & TestFlight Upload)
+        working-directory: ios/App
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_API_KEY_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_KEY }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          CREATE_SIGNING: ${{ inputs.create_signing && 'true' || 'false' }}
+        run: fastlane beta
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-release-ipa
+          path: ios/App/build/Esperanza.ipa
+          if-no-files-found: ignore

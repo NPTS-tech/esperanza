@@ -1,0 +1,73 @@
+default_platform(:ios)
+
+# Store listing files live at the repo root, shared with Android.
+STORE_METADATA = File.expand_path("../../../metadata/ios", __dir__)
+
+platform :ios do
+  before_all do
+    app_store_connect_api_key(
+      key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_KEY_ID"),
+      issuer_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ISSUER_ID"),
+      key_content: ENV.fetch("APP_STORE_CONNECT_API_KEY_KEY"),
+      is_key_content_base64: true
+    )
+  end
+
+  desc "Build, sign and upload to TestFlight"
+  lane :beta do
+    setup_ci # note: forces ENV["MATCH_READONLY"]=true, so don't use that name for the toggle
+
+    # Certificate + profile come from the encrypted match repo (MATCH_GIT_URL / MATCH_PASSWORD).
+    # CREATE_SIGNING=true only on the first run, to create them.
+    match(type: "appstore", readonly: ENV["CREATE_SIGNING"] != "true")
+
+    update_code_signing_settings(
+      path: "App.xcodeproj",
+      targets: ["App"],
+      use_automatic_signing: false,
+      team_id: ENV.fetch("APPLE_TEAM_ID"),
+      code_sign_identity: "Apple Distribution",
+      profile_name: "match AppStore tech.npts.esperanza"
+    )
+
+    increment_build_number(
+      build_number: ENV["GITHUB_RUN_NUMBER"] || "1",
+      xcodeproj: "App.xcodeproj"
+    )
+
+    build_app(
+      project: "App.xcodeproj",
+      scheme: "App",
+      export_method: "app-store",
+      output_directory: "./build",
+      output_name: "Esperanza.ipa",
+      clean: true
+    )
+
+    upload_to_testflight(
+      skip_waiting_for_build_processing: true,
+      distribute_external: false
+    )
+  end
+
+  desc "Push listing text, screenshots and review info. Never uploads a binary or submits for review."
+  lane :metadata do
+    screenshots = File.join(STORE_METADATA, "screenshots")
+
+    deliver(
+      app_version: ENV["APP_VERSION"] || "1.0",
+      metadata_path: File.join(STORE_METADATA, "metadata"),
+      screenshots_path: screenshots,
+      skip_screenshots: Dir.glob(File.join(screenshots, "**", "*.png")).empty?,
+      overwrite_screenshots: true,
+      skip_binary_upload: true,
+      submit_for_review: false,
+      force: true,
+      # Non-secret review fields come from metadata/ios/metadata/review_information/*.txt.
+      app_review_information: {
+        demo_user: ENV["APP_REVIEW_DEMO_USER"],
+        demo_password: ENV["APP_REVIEW_DEMO_PASSWORD"]
+      }.compact
+    )
+  end
+end
