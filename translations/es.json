@@ -21,6 +21,7 @@
         "username": "Nombre de usuario",
         "username_hint": "Solo letras, números, puntos, guiones bajos y guiones",
         "username_required": "El nombre de usuario es obligatorio.",
+        "username_invalid": "El nombre de usuario debe tener de 3 a 50 caracteres: letras, números, puntos, guiones bajos o guiones (sin espacios).",
         "password_hint": "Mínimo 8 caracteres",
         "preferred_language": "Idioma preferido",
         "passwords_mismatch": "Las contraseñas no coinciden",

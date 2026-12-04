@@ -21,7 +21,7 @@ import {
 import { get_default_primary_language_for_locale } from "@/lib/dallas_county_profile";
 import { category_label, use_categories } from "@/lib/event_categories";
 import { DEFAULT_EVENT_CATEGORY } from "@/lib/constants";
-import { register_schema } from "@/lib/validators/auth";
+import { username_schema } from "@/lib/validators/auth";
 
 export type Locale = "en" | "es";
 
@@ -200,6 +200,11 @@ export default function RegisterPage() {
                 set_error(t("username_required"));
                 return;
             }
+            // Mirror the server's rule so a bad username fails here, not at the final step.
+            if (!username_schema.safeParse(account.username).success) {
+                set_error(t("username_invalid"));
+                return;
+            }
             if (account.password !== account.confirm_password) {
                 set_error(t("passwords_mismatch"));
                 return;
@@ -252,7 +257,9 @@ export default function RegisterPage() {
                 const data = await response.json();
 
                 if (!response.ok) {
-                    set_error(data.error || t("registration_failed"));
+                    // Show the first field error instead of the generic "Validation failed".
+                    const field_errors = Object.values(data.details ?? {}).flat() as string[];
+                    set_error(field_errors[0] || data.error || t("registration_failed"));
                     set_loading(false);
                     return;
                 }
