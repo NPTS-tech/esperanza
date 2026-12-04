@@ -13,6 +13,14 @@ on:
           - alpha
           - beta
           - production
+      status:
+        description: "Release status. Play accepts only 'draft' while the app itself is still a draft in Play Console."
+        required: true
+        default: "draft"
+        type: choice
+        options:
+          - draft
+          - completed
   push:
     tags:
       - 'v*.*.*-android'
@@ -91,4 +99,4 @@ jobs:
           packageName: tech.npts.esperanza
           releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
           track: ${{ inputs.track || 'internal' }}
-          status: completed
+          status: ${{ inputs.status || vars.PLAY_RELEASE_STATUS || 'draft' }}
