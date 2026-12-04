@@ -47,6 +47,17 @@ export const auth = betterAuth({
             consented_at: { type: "date", required: false, input: true },
         },
     },
+    databaseHooks: {
+        user: {
+            create: {
+                // Bootstraps a fresh environment (prod has no seed): whoever registers
+                // first on an empty DB becomes ADMIN. ponytail: two simultaneous first
+                // sign-ups could both get ADMIN; register right after the first deploy.
+                before: async (user) =>
+                    (await db.user.count()) === 0 ? { data: { ...user, role: "ADMIN" } } : undefined,
+            },
+        },
+    },
     session: {
         expiresIn: 60 * 60 * 24 * 30, // 30 days
         // Cache the session (incl. role) in a signed cookie so edge middleware can
