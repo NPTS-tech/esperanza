@@ -1,102 +1,87 @@
 # Mobile Build, Testing & Store Submission Guide
 
-This guide details how to configure CI secrets, generate release signing credentials, and dispatch automated builds for **Google Play Console Internal Testing** and **Apple TestFlight**.
+Builds, store listings and review info are driven from this repo through GitHub Actions and [fastlane](https://fastlane.tools). The store consoles are only needed for the one-time setup below.
 
 ---
 
-## 1. Overview of Automated Pipelines
+## 1. Pipelines
 
-| Platform | Workflow | Trigger | Output |
-|---|---|---|---|
-| **Android** | `.github/workflows/mobile-release-android.yml` | Tag (`v*.*.*-android` or `v*.*.*`) or `workflow_dispatch` | Signed `.aab` + Auto-upload to Play Console Internal Testing track |
-| **iOS** | `.github/workflows/mobile-release-ios.yml` | Tag (`v*.*.*-ios` or `v*.*.*`) or `workflow_dispatch` | Signed `.ipa` + Auto-upload to Apple TestFlight via Fastlane |
+| Workflow | Trigger | Does |
+|---|---|---|
+| `mobile-release-android.yml` | tag `v*.*.*` / `v*.*.*-android`, or manual | Builds a signed `.aab` and uploads it to a Play track |
+| `mobile-release-ios.yml` | tag `v*.*.*` / `v*.*.*-ios`, or manual | Builds a signed `.ipa` and uploads it to TestFlight |
+| `mobile-store-listing.yml` | manual only | Pushes listing text, images and review info from `metadata/`. Never uploads a build, never submits for review |
 
----
+Build numbers come from the workflow run number (`GITHUB_RUN_NUMBER`), so every run gets a new Android `versionCode` and iOS build number. Don't rename these workflow files: a renamed workflow restarts its run number at 1.
 
-## 2. Android: Release Keystore & Play Console Secrets
+Store listing files live in `metadata/` in fastlane's folder layout:
 
-### Step 2.1: Generate Production Keystore (One-Time)
-Run the following locally to generate the release signing key:
-```bash
-keytool -genkey -v -keystore esperanza-release.keystore \
-  -alias esperanza \
-  -keyalg RSA \
-  -keysize 2048 \
-  -validity 10000
-```
+- `metadata/android/<locale>/` for Google Play (`en-US`, `es-419`), images in `en-US/images/`
+- `metadata/ios/metadata/<locale>/` for the App Store (`en-US`, `es-MX`), review notes in `review_information/`
+- Screenshots: `metadata/android/en-US/images/phoneScreenshots/` and `metadata/ios/screenshots/<locale>/`
 
-To encode the keystore for GitHub Secrets:
-```bash
-base64 -w 0 esperanza-release.keystore > keystore_base64.txt
-# (On macOS, use: base64 -i esperanza-release.keystore | pbcopy)
-```
-
-### Step 2.2: Google Play Service Account (for Automated Uploads)
-1. In **Google Cloud Console**, create a service account and grant it the **Service Account User** role.
-2. In **Google Play Console** -> **API access**, link the Google Cloud project and grant the service account permissions to manage releases for `tech.npts.esperanza`.
-3. Create and download a JSON key for the service account.
-
-### Step 2.3: Configure GitHub Repository Secrets
-Add these secrets in GitHub (`Settings` -> `Secrets and variables` -> `Actions`):
-- `ANDROID_KEYSTORE_BASE64`: Contents of the base64-encoded keystore file.
-- `ANDROID_KEYSTORE_PASSWORD`: Keystore password.
-- `ANDROID_KEY_ALIAS`: `esperanza` (or chosen alias).
-- `ANDROID_KEY_PASSWORD`: Key password.
-- `PLAY_STORE_JSON_KEY`: Entire plain text of the Google Play service account JSON key.
+Run `python3 metadata/check_lengths.py` after editing listing text. The listing workflow runs it too.
 
 ---
 
-## 3. iOS: Apple Developer Portal & TestFlight Secrets
+## 2. Google Play: one-time setup
 
-### Step 3.1: App Store Connect API Key
-1. Go to **App Store Connect** -> **Users and Access** -> **Integrations** -> **App Store Connect API**.
-2. Generate an API Key with **App Manager** or **Admin** access.
-3. Download the `.p8` key file, note the **Key ID** and **Issuer ID**.
-
-### Step 3.2: Export Apple Distribution Certificate & Provisioning Profile
-1. In Apple Developer Portal, ensure an **App ID** (`tech.npts.esperanza`) exists.
-2. Create an **Apple Distribution** certificate and download it.
-3. Export it from Keychain Access as a `.p12` file with a password.
-4. Base64-encode the `.p12` file:
+1. **Keystore** (done). The release key is `esperanza-release.keystore`, alias `esperanza`. Keep a copy and its passwords in the password manager. Losing it means a key reset through Google support.
+2. **Create the app** in Play Console with package name `tech.npts.esperanza`.
+3. **Service account for uploads:**
    ```bash
-   base64 -i distribution.p12 | pbcopy
+   nix shell nixpkgs#google-cloud-sdk
+   gcloud auth login
+   gcloud iam service-accounts create play-publisher --project <gcp-project>
+   gcloud iam service-accounts keys create play-key.json \
+     --iam-account play-publisher@<gcp-project>.iam.gserviceaccount.com
+   gh secret set PLAY_STORE_JSON_KEY < play-key.json && rm play-key.json
    ```
-5. Create an **App Store Provisioning Profile** for `tech.npts.esperanza`, download it, and base64-encode it:
-   ```bash
-   base64 -i profile.mobileprovision | pbcopy
-   ```
+   Then in Play Console → **Users and permissions**, invite the service account email and grant it release and store listing permissions for this app.
+4. **First upload by hand.** Download the `app-release-aab` artifact from a release run and upload it to **Internal testing** in Play Console. Play's API may refuse uploads to an app that has no release yet.
+5. **Console-only forms:** content rating questionnaire, target audience, ads declaration, app access (give the demo login), data safety. Answers are drafted in `metadata/privacy_and_compliance.md`.
+6. **Testing requirement.** A personal developer account must run a closed test with at least 12 testers for 14 days before production access. An organization account skips this.
 
-### Step 3.3: Configure GitHub Repository Secrets
-Add these secrets in GitHub (`Settings` -> `Secrets and variables` -> `Actions`):
-- `APPLE_TEAM_ID`: 10-character Apple Team ID (e.g. `ABCDE12345`).
-- `APPLE_ID`: Your Apple Developer account email.
-- `APP_STORE_CONNECT_API_KEY_KEY_ID`: Key ID from App Store Connect.
-- `APP_STORE_CONNECT_API_KEY_ISSUER_ID`: Issuer ID (UUID format).
-- `APP_STORE_CONNECT_API_KEY_KEY`: Contents of the `.p8` key file (base64-encoded).
-- `APPLE_CERTIFICATE_BASE64`: Contents of the `.p12` certificate (base64-encoded).
-- `APPLE_CERTIFICATE_PASSWORD`: Password for the exported `.p12` certificate.
-- `APPLE_PROVISIONING_PROFILE_BASE64`: Contents of `.mobileprovision` (base64-encoded).
+GitHub secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (all set), `PLAY_STORE_JSON_KEY`.
+
+While the app is still a draft in Play Console, releases upload with status `draft`. That is the default. Once the app has a published release, set the repo variable `gh variable set PLAY_RELEASE_STATUS --body completed` so tag pushes roll out, or pick `completed` on a manual run.
 
 ---
 
-## 4. Triggering Releases
+## 3. Apple: one-time setup
 
-### Option A: Via GitHub Tagging
+1. **App Store Connect API key.** App Store Connect → Users and Access → Integrations → App Store Connect API. Create a key with the **Admin** role, because `match` must create certificates. Download the `.p8` and note the Key ID and Issuer ID.
+2. **Register the App ID** `tech.npts.esperanza` in the Apple Developer portal (Identifiers).
+3. **Create the app record** in App Store Connect (My Apps → +) with that bundle ID.
+4. **Signing storage for match.** Create an empty **private** GitHub repo, for example `NPTS-tech/esperanza-signing`. match stores the certificate and profile there, encrypted with `MATCH_PASSWORD`.
+5. **Set the secrets:**
+   ```bash
+   gh secret set APPLE_TEAM_ID                       # 10-character Team ID
+   gh secret set APP_STORE_CONNECT_API_KEY_KEY_ID
+   gh secret set APP_STORE_CONNECT_API_KEY_ISSUER_ID
+   base64 -w0 AuthKey_XXXX.p8 | gh secret set APP_STORE_CONNECT_API_KEY_KEY
+   gh secret set MATCH_GIT_URL                       # https://github.com/NPTS-tech/esperanza-signing.git
+   gh secret set MATCH_PASSWORD                      # new random passphrase; save it in the password manager
+   echo -n "<github-user>:<PAT with repo access>" | base64 -w0 | gh secret set MATCH_GIT_BASIC_AUTHORIZATION
+   gh secret set APP_REVIEW_DEMO_USER
+   gh secret set APP_REVIEW_DEMO_PASSWORD
+   ```
+6. **First iOS run:** run **Mobile Release - iOS** manually with `create_signing` checked. match creates the Apple Distribution certificate and App Store profile and stores them. Later runs only read them.
+7. **Console-only items:** App Privacy labels, age rating, pricing and availability, and accepting the agreements in the Business section.
+8. **Review contact.** Fill in `metadata/ios/metadata/review_information/` with `first_name.txt`, `last_name.txt`, `phone_number.txt` and `email_address.txt`.
+
+`ITSAppUsesNonExemptEncryption` is `false` in `Info.plist`, so TestFlight builds skip the export compliance prompt. The app uses only standard HTTPS.
+
+---
+
+## 4. Releasing
+
 ```bash
-# Release both Android and iOS
-git tag v1.0.0
-git push origin v1.0.0
-
-# Release Android only
-git tag v1.0.0-android
-git push origin v1.0.0-android
-
-# Release iOS only
-git tag v1.0.0-ios
-git push origin v1.0.0-ios
+git tag v1.0.0 && git push origin v1.0.0                  # both stores
+git tag v1.0.0-android && git push origin v1.0.0-android  # Android only
+git tag v1.0.0-ios && git push origin v1.0.0-ios          # iOS only
 ```
 
-### Option B: Via GitHub Actions UI (Manual Dispatch)
-1. Go to **Actions** in GitHub.
-2. Select **Mobile Release - Android** or **Mobile Release - iOS (TestFlight)**.
-3. Click **Run workflow**, choose the branch, and run.
+Or run the workflows from the GitHub **Actions** tab. Run **Mobile Store Listing** whenever `metadata/` changes.
+
+Submitting for review stays manual in each console, after testing the TestFlight and internal-track builds.

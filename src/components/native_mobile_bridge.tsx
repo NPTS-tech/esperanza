@@ -73,7 +73,9 @@ export default function NativeMobileBridge() {
             // Push Notifications setup for native platform
             try {
                 const perm = await PushNotifications.checkPermissions();
-                if (perm.receive === "granted") {
+                // ponytail: Android has no google-services.json yet, and register() crashes
+                // without Firebase. Drop the platform check once Firebase is configured.
+                if (perm.receive === "granted" && Capacitor.getPlatform() !== "android") {
                     await PushNotifications.register();
                 }
 

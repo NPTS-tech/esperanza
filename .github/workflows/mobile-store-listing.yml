@@ -1,0 +1,68 @@
+name: Mobile Store Listing
+
+# Pushes listing text, images and review info from metadata/ to the stores.
+# Never uploads a build and never submits for review.
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: "Which store listing to update"
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - google-play
+          - app-store
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 metadata/check_lengths.py
+
+  google-play:
+    needs: check
+    if: inputs.store != 'app-store'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - run: gem install fastlane --no-document
+      - name: Upload listing to Google Play
+        env:
+          PLAY_STORE_JSON_KEY: ${{ secrets.PLAY_STORE_JSON_KEY }}
+        run: |
+          fastlane supply \
+            --package_name tech.npts.esperanza \
+            --json_key_data "$PLAY_STORE_JSON_KEY" \
+            --metadata_path metadata/android \
+            --skip_upload_apk true \
+            --skip_upload_aab true \
+            --skip_upload_changelogs true
+
+  app-store:
+    needs: check
+    if: inputs.store != 'google-play'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - run: gem install fastlane --no-document
+      - name: Upload listing to App Store Connect
+        working-directory: ios/App
+        env:
+          APP_STORE_CONNECT_API_KEY_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_KEY }}
+          APP_REVIEW_DEMO_USER: ${{ secrets.APP_REVIEW_DEMO_USER }}
+          APP_REVIEW_DEMO_PASSWORD: ${{ secrets.APP_REVIEW_DEMO_PASSWORD }}
+        run: fastlane metadata
