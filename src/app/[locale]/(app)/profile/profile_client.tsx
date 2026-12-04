@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/routing";
+import { authClient } from "@/lib/auth-client";
 import { Modal } from "@/components/ui/modal";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -225,6 +226,10 @@ export function ProfileClient({
     const [password_modal_open, set_password_modal_open] = useState(false);
     const [saving_password, set_saving_password] = useState(false);
     const [pw_form, set_pw_form] = useState({ current: "", new_pw: "", confirm: "" });
+    const [delete_modal_open, set_delete_modal_open] = useState(false);
+    const [deleting_account, set_deleting_account] = useState(false);
+    const [delete_password, set_delete_password] = useState("");
+    const [delete_error, set_delete_error] = useState("");
 
     // Option values are persisted verbatim; only the display label is localized.
     // The label lookup also drives the read-only profile view.
@@ -355,6 +360,38 @@ export function ProfileClient({
         } finally {
             set_saving_password(false);
         }
+    }
+
+    function close_delete_modal() {
+        set_delete_modal_open(false);
+        set_delete_password("");
+        set_delete_error("");
+    }
+
+    async function handle_delete_account(e: React.FormEvent) {
+        e.preventDefault();
+        // better-auth skips the password check when none is sent, so never send an empty one.
+        if (!delete_password) return;
+
+        set_deleting_account(true);
+        set_delete_error("");
+        try {
+            const { error } = await authClient.deleteUser({ password: delete_password });
+            if (!error) {
+                window.location.replace(`/${locale}/auth/login`);
+                return;
+            }
+            set_delete_error(
+                error.code === "INVALID_PASSWORD"
+                    ? t("delete_account_wrong_password")
+                    : error.code === "LAST_ADMIN"
+                      ? t("delete_account_last_admin")
+                      : t("delete_account_error"),
+            );
+        } catch {
+            set_delete_error(t("delete_account_error"));
+        }
+        set_deleting_account(false);
     }
 
 
@@ -894,6 +931,24 @@ export function ProfileClient({
 
             </div>
 
+            <div className="card p-6 space-y-4" style={{ borderColor: "var(--color-danger)" }}>
+                <div>
+                    <h2 className="text-lg font-semibold" style={{ color: "var(--color-danger)" }}>
+                        {t("delete_account")}
+                    </h2>
+                    <p className="text-sm mt-1" style={{ color: "var(--color-text-secondary)" }}>
+                        {t("delete_account_help")}
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => set_delete_modal_open(true)}
+                    className="btn btn-danger"
+                >
+                    {t("delete_account")}
+                </button>
+            </div>
+
             <Modal
                 open={password_modal_open}
                 onClose={() => set_password_modal_open(false)}
@@ -963,6 +1018,53 @@ export function ProfileClient({
                             onChange={(e) => set_pw_form((current) => ({ ...current, confirm: e.target.value }))}
                             required
                             autoComplete="new-password"
+                        />
+                    </FormField>
+                </form>
+            </Modal>
+
+            <Modal
+                open={delete_modal_open}
+                onClose={close_delete_modal}
+                title={t("delete_account")}
+                size="sm"
+                footer={
+                    <>
+                        <button
+                            type="button"
+                            onClick={close_delete_modal}
+                            className="btn btn-secondary"
+                            disabled={deleting_account}
+                        >
+                            {t("cancel")}
+                        </button>
+                        <button
+                            form="delete-account-form"
+                            type="submit"
+                            className="btn btn-danger"
+                            disabled={deleting_account || !delete_password}
+                        >
+                            {deleting_account ? "…" : t("delete_account_confirm")}
+                        </button>
+                    </>
+                }
+            >
+                <form
+                    id="delete-account-form"
+                    onSubmit={handle_delete_account}
+                    className="space-y-4"
+                >
+                    <p className="text-sm" style={{ color: "var(--color-text)" }}>
+                        {t("delete_account_warning")}
+                        {profile.role === "PROVIDER" && ` ${t("delete_account_provider_warning")}`}
+                    </p>
+                    <FormField label={t("current_password")} required error={delete_error || undefined}>
+                        <Input
+                            type="password"
+                            value={delete_password}
+                            onChange={(e) => set_delete_password(e.target.value)}
+                            required
+                            autoComplete="current-password"
                         />
                     </FormField>
                 </form>

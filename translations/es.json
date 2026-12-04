@@ -389,7 +389,15 @@
         "no_rsvps": "Aún no hay RSVPs.",
         "quick_links": "Accesos rápidos",
         "browse_events": "Ver eventos",
-        "view_map": "Ver mapa"
+        "view_map": "Ver mapa",
+        "delete_account": "Eliminar cuenta",
+        "delete_account_help": "Elimina permanentemente tu cuenta y todos tus datos.",
+        "delete_account_warning": "Esto es permanente y no se puede deshacer. Se eliminarán tu perfil, tus datos demográficos y tus RSVPs.",
+        "delete_account_provider_warning": "También se eliminarán tus eventos y todos los RSVPs a ellos.",
+        "delete_account_confirm": "Eliminar mi cuenta",
+        "delete_account_wrong_password": "Contraseña incorrecta.",
+        "delete_account_last_admin": "Eres el único administrador. Haz administrador a otro usuario antes de eliminar tu cuenta.",
+        "delete_account_error": "No se pudo eliminar tu cuenta. Inténtalo de nuevo."
     },
     "Home": {
         "welcome": "Bienvenido de nuevo",

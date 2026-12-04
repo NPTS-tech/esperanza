@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { user_cleanup_ops } from "@/lib/delete_user";
 import { update_user_role_schema } from "@/lib/validators/user";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -122,15 +123,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
             );
         }
 
-        await db.$transaction([
-            db.rsvp.deleteMany({ where: { event: { provider_id: id } } }),
-            db.event.deleteMany({ where: { provider_id: id } }),
-            db.rsvp.deleteMany({ where: { user_id: id } }),
-            db.analyticsEvent.deleteMany({ where: { user_id: id } }),
-            db.demographics.deleteMany({ where: { user_id: id } }),
-            db.announcement.deleteMany({ where: { author_id: id } }),
-            db.user.delete({ where: { id } }),
-        ]);
+        await db.$transaction([...user_cleanup_ops(id), db.user.delete({ where: { id } })]);
         return NextResponse.json({ message: "User deleted" });
     } catch (error) {
         console.error("DELETE /api/users/[id] error:", error);
