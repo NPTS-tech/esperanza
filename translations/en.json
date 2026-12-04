@@ -21,6 +21,7 @@
         "username": "Username",
         "username_hint": "Only letters, numbers, periods, underscores, and hyphens",
         "username_required": "Username is required.",
+        "username_invalid": "Username must be 3–50 characters: letters, numbers, periods, underscores, or hyphens (no spaces).",
         "password_hint": "At least 8 characters",
         "preferred_language": "Preferred Language",
         "passwords_mismatch": "Passwords do not match",
