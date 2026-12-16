@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Capacitor } from "@capacitor/core";
+import { PushNotifications } from "@capacitor/push-notifications";
 import { REMINDER_LEAD_OPTIONS } from "@/lib/constants";
 
 export type ReminderPrefs = {
@@ -11,6 +13,8 @@ export type ReminderPrefs = {
 };
 
 // "unsupported" covers iOS Safari tabs: PushManager only exists in the installed PWA.
+// In the native apps, permission and the device token go through Capacitor instead;
+// NativeMobileBridge posts the token to /api/push/native when register() reports it.
 type DeviceState = "loading" | "unsupported" | "blocked" | "off" | "on";
 
 function url_base64_to_uint8(base64: string) {
@@ -52,6 +56,15 @@ export function ReminderSettings({
 
     useEffect(() => {
         void (async () => {
+            if (Capacitor.isNativePlatform()) {
+                const { receive } = await PushNotifications.checkPermissions();
+                if (receive === "granted") {
+                    // Re-register so the token is saved for whoever is signed in now.
+                    await PushNotifications.register().catch(() => {});
+                    return set_device("on");
+                }
+                return set_device(receive === "denied" ? "blocked" : "off");
+            }
             const reg = vapid_public_key ? await get_registration() : null;
             if (!reg) return set_device("unsupported");
             const sub = await reg.pushManager.getSubscription();
@@ -84,7 +97,23 @@ export function ReminderSettings({
         }
     }
 
+    async function enable_native_device() {
+        try {
+            const { receive } = await PushNotifications.requestPermissions();
+            if (receive !== "granted") {
+                set_device(receive === "denied" ? "blocked" : "off");
+                return;
+            }
+            await PushNotifications.register();
+            set_device("on");
+            on_result(true);
+        } catch {
+            on_result(false);
+        }
+    }
+
     async function enable_device() {
+        if (Capacitor.isNativePlatform()) return enable_native_device();
         const reg = await get_registration();
         if (!reg || !vapid_public_key) return;
         try {
@@ -108,7 +137,9 @@ export function ReminderSettings({
     const device_status = {
         loading: null,
         unsupported: <span>{t("reminder_push_unsupported")}</span>,
-        blocked: <span>{t("reminder_push_blocked")}</span>,
+        blocked: (
+            <span>{t(Capacitor.isNativePlatform() ? "reminder_push_blocked_app" : "reminder_push_blocked")}</span>
+        ),
         on: <span>{t("reminder_push_on_device")}</span>,
         off: (
             <button type="button" className="btn btn-secondary mt-2" onClick={() => void enable_device()}>

@@ -72,13 +72,6 @@ export default function NativeMobileBridge() {
 
             // Push Notifications setup for native platform
             try {
-                const perm = await PushNotifications.checkPermissions();
-                // ponytail: Android has no google-services.json yet, and register() crashes
-                // without Firebase. Drop the platform check once Firebase is configured.
-                if (perm.receive === "granted" && Capacitor.getPlatform() !== "android") {
-                    await PushNotifications.register();
-                }
-
                 const regHandle = await PushNotifications.addListener("registration", (token) => {
                     void fetch("/api/push/native", {
                         method: "POST",
@@ -101,6 +94,13 @@ export default function NativeMobileBridge() {
                     }
                 );
                 push_action_remover = () => void actionHandle.remove();
+
+                // Listeners first, so the registration event can't fire before we hear it.
+                // Asking for permission happens in Profile → Event Reminders, not at launch.
+                const perm = await PushNotifications.checkPermissions();
+                if (perm.receive === "granted") {
+                    await PushNotifications.register();
+                }
             } catch (err) {
                 console.warn("[NativeBridge] Push notifications setup skipped or failed:", err);
             }

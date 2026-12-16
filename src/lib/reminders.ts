@@ -113,7 +113,7 @@ export function start_reminder_scheduler() {
     if (g.reminder_timer) return;
 
     if (!push_enabled && !email_enabled) {
-        console.log("Reminders: no push (VAPID_*) or email (EMAIL_FROM) configured; scheduler off");
+        console.log("Reminders: no push (VAPID_*, APNS_*, FCM_*) or email (EMAIL_FROM) configured; scheduler off");
         return;
     }
 

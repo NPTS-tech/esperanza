@@ -339,6 +339,7 @@
         "reminder_push_on_device": "Activadas en este dispositivo.",
         "reminder_push_enable_device": "Activar en este dispositivo",
         "reminder_push_blocked": "Las notificaciones están bloqueadas para este sitio. Permítelas en la configuración de tu navegador.",
+        "reminder_push_blocked_app": "Las notificaciones de Esperanza están desactivadas. Actívalas en la Configuración de tu teléfono.",
         "reminder_push_unsupported": "No disponible en este navegador. En iPhone, primero agrega Esperanza a tu pantalla de inicio.",
         "reminder_email": "Correo electrónico",
         "reminder_lead": "Recordarme",

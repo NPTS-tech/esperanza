@@ -1,8 +1,10 @@
 import webpush from "web-push";
 import { db } from "@/lib/db";
+import { native_push_enabled, send_native } from "@/lib/native_push";
 
-// Web Push sender (VAPID). Payload shape matches what public/sw.js displays.
-// Disabled (returns 0) when the VAPID env vars are unset, e.g. local dev.
+// Push sender. Browsers get Web Push (VAPID); the payload shape matches what
+// public/sw.js displays. The native apps get APNs / FCM via lib/native_push.
+// Each channel is off (skipped) when its env vars are unset, e.g. local dev.
 export type PushPayload = {
     title: string;
     body: string;
@@ -15,9 +17,10 @@ const public_key = process.env.VAPID_PUBLIC_KEY;
 const private_key = process.env.VAPID_PRIVATE_KEY;
 const subject = process.env.VAPID_SUBJECT ?? "mailto:admin@npts.tech";
 
-export const push_enabled = Boolean(public_key && private_key);
+const web_push_enabled = Boolean(public_key && private_key);
+export const push_enabled = web_push_enabled || native_push_enabled;
 
-if (push_enabled) {
+if (web_push_enabled) {
     webpush.setVapidDetails(subject, public_key!, private_key!);
 }
 
@@ -30,11 +33,17 @@ export async function send_push(user_id: string, payload: PushPayload): Promise<
 
     await Promise.all(
         subs.map(async (sub) => {
-            // Native device tokens (APNs / FCM) use synthetic endpoints (native://<platform>/<token>)
-            // and are delivered via their native push adapters once credentials are configured.
-            if (sub.endpoint.startsWith("native://")) {
+            // Native device tokens are stored as native://<platform>/<token>.
+            const native = sub.endpoint.match(/^native:\/\/(ios|android)\/(.+)$/);
+            if (native) {
+                const result = await send_native(native[1], native[2], payload);
+                if (result === "sent") delivered++;
+                if (result === "gone") {
+                    await db.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
+                }
                 return;
             }
+            if (!web_push_enabled) return;
 
             try {
                 await webpush.sendNotification(
