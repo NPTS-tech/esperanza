@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Download, Share, Menu, SquarePlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Capacitor } from "@capacitor/core";
 
 type BeforeInstallPromptEvent = Event & {
     prompt: () => Promise<void>;
@@ -22,7 +23,7 @@ function notify() {
 }
 
 export function initInstallCapture() {
-    if (captureStarted || typeof window === "undefined") return;
+    if (captureStarted || typeof window === "undefined" || Capacitor.isNativePlatform()) return;
     captureStarted = true;
     window.addEventListener("beforeinstallprompt", (e) => {
         e.preventDefault();
@@ -60,7 +61,8 @@ export function InstallButton() {
     const [showSheet, setShowSheet] = useState(false);
 
     useEffect(() => {
-        if (isStandalone() || !isMobile()) return; // already installed, or desktop
+        // Already installed (PWA or the native iOS/Android app), or desktop.
+        if (Capacitor.isNativePlatform() || isStandalone() || !isMobile()) return;
 
         if (detectIOS()) {
             setIos(true); // iOS has no prompt event; the button opens instructions

@@ -592,16 +592,21 @@ export default function RegisterPage() {
                         <>
                             <div style={{ background: "var(--color-surface-hover)", borderRadius: "0.75rem", padding: "1rem" }} className="text-sm">
                                 <h3 className="font-semibold mb-2" style={{ color: "var(--color-text)" }}>{t("consent_title")}</h3>
-                                <p className="mb-3" style={{ color: "var(--color-text-secondary)" }}>
-                                    {t("consent_intro")}
+                                <p style={{ color: "var(--color-text-secondary)" }}>
+                                    {t.rich("consent_intro", {
+                                        policy: (chunks) => (
+                                            <a
+                                                href="https://npts.tech/privacy/esperanza"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="font-medium underline"
+                                                style={{ color: "var(--color-primary)" }}
+                                            >
+                                                {chunks}
+                                            </a>
+                                        ),
+                                    })}
                                 </p>
-                                <ul className="space-y-1.5 list-disc list-inside" style={{ color: "var(--color-text-secondary)" }}>
-                                    <li>{t("consent_1")}</li>
-                                    <li>{t("consent_2")}</li>
-                                    <li>{t("consent_3")}</li>
-                                    <li>{t("consent_4")}</li>
-                                    <li>{t("consent_5")}</li>
-                                </ul>
                             </div>
                             <label className="flex items-start gap-3 text-sm pt-2" style={{ color: "var(--color-text)" }}>
                                 <input
@@ -618,16 +623,29 @@ export default function RegisterPage() {
                                 </span>
                             </label>
                             <label className="flex items-start gap-3 text-sm pt-2" style={{ color: "var(--color-text)" }}>
-                                
                                 <input
                                     type="checkbox"
                                     checked={consent}
                                     onChange={(e) => set_consent(e.target.checked)}
                                     className="mt-1"
                                 />
-                                
-                                <span>{t("consent_checkbox")}</span>
-                                <RequiredAsterisk/>
+                                <span>
+                                    {t.rich("consent_checkbox", {
+                                        policy: (chunks) => (
+                                            <a
+                                                href="https://npts.tech/privacy/esperanza"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                onClick={(e) => e.stopPropagation()}
+                                                className="font-medium underline"
+                                                style={{ color: "var(--color-primary)" }}
+                                            >
+                                                {chunks}
+                                            </a>
+                                        ),
+                                    })}{" "}
+                                    <RequiredAsterisk />
+                                </span>
                             </label>
                         </>
                     )}

@@ -11,19 +11,7 @@ const user_select = {
     email: true,
     role: true,
     language_pref: true,
-    consented_at: true,
     created_at: true,
-    demographics: {
-        select: {
-            race: true,
-            gender: true,
-            age: true,
-            county: true,
-        },
-    },
-    _count: {
-        select: { rsvps: true },
-    },
 } as const;
 
 export async function GET(_request: NextRequest, context: RouteContext) {
@@ -41,7 +29,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
             where: { id },
             select: user_select,
         });
-        if (!user) {
+        if (!user || user.role === "USER") {
             return NextResponse.json({ error: "User not found" }, { status: 404 });
         }
         return NextResponse.json(user);
@@ -70,6 +58,14 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
                 { error: "You cannot change your own role" },
                 { status: 400 },
             );
+        }
+
+        const existing = await db.user.findUnique({
+            where: { id },
+            select: { role: true },
+        });
+        if (!existing || existing.role === "USER") {
+            return NextResponse.json({ error: "User not found" }, { status: 404 });
         }
 
         const body = await request.json();
@@ -121,6 +117,14 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
                 { error: "You cannot delete your own account" },
                 { status: 400 },
             );
+        }
+
+        const existing = await db.user.findUnique({
+            where: { id },
+            select: { role: true },
+        });
+        if (!existing || existing.role === "USER") {
+            return NextResponse.json({ error: "User not found" }, { status: 404 });
         }
 
         await db.$transaction([...user_cleanup_ops(id), db.user.delete({ where: { id } })]);

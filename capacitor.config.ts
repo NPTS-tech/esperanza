@@ -27,6 +27,12 @@ const config: CapacitorConfig = {
     backgroundColor: '#FAF7F2',
     contentInset: 'automatic',
   },
+  plugins: {
+    PushNotifications: {
+      // Show reminders as banners even while the app is open (iOS hides them by default).
+      presentationOptions: ['badge', 'sound', 'alert'],
+    },
+  },
 };
 
 export default config;

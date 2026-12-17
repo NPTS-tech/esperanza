@@ -72,13 +72,6 @@ export default function NativeMobileBridge() {
 
             // Push Notifications setup for native platform
             try {
-                const perm = await PushNotifications.checkPermissions();
-                // ponytail: Android has no google-services.json yet, and register() crashes
-                // without Firebase. Drop the platform check once Firebase is configured.
-                if (perm.receive === "granted" && Capacitor.getPlatform() !== "android") {
-                    await PushNotifications.register();
-                }
-
                 const regHandle = await PushNotifications.addListener("registration", (token) => {
                     void fetch("/api/push/native", {
                         method: "POST",
@@ -89,7 +82,13 @@ export default function NativeMobileBridge() {
                         }),
                     }).catch((e) => console.warn("[NativeBridge] Failed to register native push token:", e));
                 });
-                push_reg_remover = () => void regHandle.remove();
+                const errHandle = await PushNotifications.addListener("registrationError", (err) =>
+                    console.warn("[NativeBridge] Push registration failed:", err.error),
+                );
+                push_reg_remover = () => {
+                    void regHandle.remove();
+                    void errHandle.remove();
+                };
 
                 const actionHandle = await PushNotifications.addListener(
                     "pushNotificationActionPerformed",
@@ -101,6 +100,28 @@ export default function NativeMobileBridge() {
                     }
                 );
                 push_action_remover = () => void actionHandle.remove();
+
+                // Android shows pushes on a channel; create it before any can arrive.
+                // High importance so reminders pop up as heads-up banners.
+                if (Capacitor.getPlatform() === "android") {
+                    const es = document.documentElement.lang.startsWith("es");
+                    await PushNotifications.createChannel({
+                        id: "event_reminders",
+                        name: es ? "Recordatorios de eventos" : "Event reminders",
+                        description: es
+                            ? "Avisos antes de los eventos que reservaste"
+                            : "Alerts before events you've reserved",
+                        importance: 4,
+                        visibility: 1,
+                    });
+                }
+
+                // Listeners first, so the registration event can't fire before we hear it.
+                // Asking for permission happens in Profile → Event Reminders, not at launch.
+                const perm = await PushNotifications.checkPermissions();
+                if (perm.receive === "granted") {
+                    await PushNotifications.register();
+                }
             } catch (err) {
                 console.warn("[NativeBridge] Push notifications setup skipped or failed:", err);
             }

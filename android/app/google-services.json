@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "486511772943",
+    "project_id": "esperanza-44630",
+    "storage_bucket": "esperanza-44630.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:486511772943:android:7286b4693d667709962a7a",
+        "android_client_info": {
+          "package_name": "tech.npts.esperanza"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCmPmGb2DP7DhnYgFKnb9QOrwrayNxDTTI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

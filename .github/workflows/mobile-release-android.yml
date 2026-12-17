@@ -63,6 +63,20 @@ jobs:
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v4
 
+      # Push needs Firebase config. Commit android/app/google-services.json, or keep it
+      # in the GOOGLE_SERVICES_JSON secret (base64). Without it the app crashes on register().
+      - name: Firebase config for push
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f android/app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 -d > android/app/google-services.json
+          fi
+          if [ ! -f android/app/google-services.json ]; then
+            echo "::error::android/app/google-services.json is missing. Add it or set the GOOGLE_SERVICES_JSON secret."
+            exit 1
+          fi
+
       - name: Decode Android Keystore
         if: env.ANDROID_KEYSTORE_BASE64 != ''
         env:

@@ -7,12 +7,18 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
-  Download,
   TrendingUp,
   Users,
 } from "lucide-react";
 
 import type { EventData } from "@/components/event_card";
+import {
+  ANALYTICS_PERIOD_OPTIONS,
+  build_period_search_params,
+  DemographicsAnalyticsPanel,
+  type AnalyticsPeriod,
+  type DemographicsAnalyticsData,
+} from "@/components/demographics_analytics_panel";
 import { Select } from "@/components/ui/select";
 import { Link } from "@/i18n/routing";
 
@@ -25,68 +31,7 @@ interface AnalyticsStats {
   events: EventData[];
 }
 
-interface DemographicBreakdownItem {
-  value: string;
-  count: number;
-  percentage: number;
-}
-
-interface ProviderDemographicsAnalytics {
-  summary: {
-    shared_user_count: number;
-    shared_rsvp_count: number;
-    shared_event_count: number;
-    total_event_count: number;
-    generated_at: string;
-    filters: {
-      start_date: string | null;
-      end_date: string | null;
-    };
-  };
-  breakdowns: {
-    race: DemographicBreakdownItem[];
-    gender: DemographicBreakdownItem[];
-    ethnicity: DemographicBreakdownItem[];
-    age_band: DemographicBreakdownItem[];
-    marital_status: DemographicBreakdownItem[];
-    county_of_residence: DemographicBreakdownItem[];
-    employment_status: DemographicBreakdownItem[];
-    annual_income_bracket: DemographicBreakdownItem[];
-    education_level: DemographicBreakdownItem[];
-    primary_language: DemographicBreakdownItem[];
-  };
-  children: {
-    under_5_total: number;
-    age_5_to_18_total: number;
-    over_18_total: number;
-    average_under_5_per_user: number;
-    average_5_to_18_per_user: number;
-    average_over_18_per_user: number;
-  };
-}
-
-type AnalyticsPeriod = "week" | "month" | "year" | "all";
 type AnalyticsTab = "overview" | "demographics" | "events";
-
-const BREAKDOWN_CARD_FIELDS = [
-  { key: "race", label_key: "race" },
-  { key: "gender", label_key: "gender" },
-  { key: "ethnicity", label_key: "ethnicity" },
-  { key: "age_band", label_key: "age_band" },
-  { key: "county_of_residence", label_key: "county" },
-  { key: "employment_status", label_key: "employment_status" },
-  { key: "annual_income_bracket", label_key: "annual_income_bracket" },
-  { key: "education_level", label_key: "education" },
-  { key: "primary_language", label_key: "primary_language" },
-  { key: "marital_status", label_key: "marital_status" },
-] as const;
-
-const ANALYTICS_PERIOD_OPTIONS: AnalyticsPeriod[] = [
-  "week",
-  "month",
-  "year",
-  "all",
-];
 
 function get_period_label(period: string): string {
   const labels: Record<string, string> = {
@@ -98,30 +43,13 @@ function get_period_label(period: string): string {
   return labels[period] || period;
 }
 
-function build_period_search_params(period: AnalyticsPeriod) {
-  const params = new URLSearchParams();
-
-  if (period === "all") {
-    return params;
-  }
-
-  const now = new Date();
-  const days = period === "week" ? 7 : period === "month" ? 30 : 365;
-  const start = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-  params.set("start_date", start.toISOString());
-  params.set("end_date", now.toISOString());
-
-  return params;
-}
-
 export default function AnalyticsPage() {
   const t = useTranslations("Events");
-  const auth_t = useTranslations("Auth");
   const { data: session } = useSession();
 
   const [stats, setStats] = useState<AnalyticsStats | null>(null);
   const [demographics, setDemographics] =
-    useState<ProviderDemographicsAnalytics | null>(null);
+    useState<DemographicsAnalyticsData | null>(null);
   const [period, setPeriod] = useState<AnalyticsPeriod>("month");
   const [active_tab, set_active_tab] = useState<AnalyticsTab>("overview");
   const [loading, setLoading] = useState(true);
@@ -131,7 +59,9 @@ export default function AnalyticsPage() {
     null,
   );
 
-  const is_provider = session?.user?.role === "PROVIDER";
+  const role = session?.user?.role;
+  const can_view_demographics = role === "PROVIDER" || role === "ADMIN";
+  const is_admin = role === "ADMIN";
 
   const fetch_analytics = useCallback(async () => {
     setLoading(true);
@@ -171,7 +101,7 @@ export default function AnalyticsPage() {
   }, [period, t]);
 
   const fetch_demographics = useCallback(async () => {
-    if (!is_provider) {
+    if (!can_view_demographics) {
       setDemographics(null);
       setDemographicsError(null);
       setDemographicsLoading(false);
@@ -195,14 +125,14 @@ export default function AnalyticsPage() {
         throw new Error("Failed to fetch demographic analytics");
       }
 
-      const data: ProviderDemographicsAnalytics = await res.json();
+      const data: DemographicsAnalyticsData = await res.json();
       setDemographics(data);
     } catch {
       setDemographicsError(t("analytics_demographics_error"));
     } finally {
       setDemographicsLoading(false);
     }
-  }, [is_provider, period, t]);
+  }, [can_view_demographics, period, t]);
 
   useEffect(() => {
     fetch_analytics();
@@ -217,6 +147,12 @@ export default function AnalyticsPage() {
     return params
       ? `/api/analytics/demographics/export?${params}`
       : "/api/analytics/demographics/export";
+  }, [period]);
+
+  const activity_export_href = useMemo(() => {
+    const params = build_period_search_params(period);
+    params.set("type", "activity");
+    return `/api/analytics/demographics/export?${params.toString()}`;
   }, [period]);
 
   if (session?.user?.role !== "PROVIDER" && session?.user?.role !== "ADMIN") {
@@ -488,279 +424,14 @@ export default function AnalyticsPage() {
 
           {/* Demographics Tab */}
           {active_tab === "demographics" && (
-            <div className="space-y-6">
-              {is_provider ? (
-                <>
-                  {demographicsError && (
-                    <div
-                      className="p-4 rounded-lg text-sm"
-                      style={{ background: "#fee2e2", color: "#991b1b" }}
-                    >
-                      {demographicsError}
-                    </div>
-                  )}
-
-                  {demographicsLoading ? (
-                    <div
-                      className="text-center py-8"
-                      style={{ color: "var(--color-text-secondary)" }}
-                    >
-                      <p>{t("loading")}</p>
-                    </div>
-                  ) : demographics?.summary.shared_user_count ? (
-                    <>
-                      {/* Demographics Summary Cards */}
-                      <div className="grid grid-cols-1 @sm:grid-cols-2 @3xl:grid-cols-4 gap-4">
-                        <div
-                          className="card p-6"
-                          style={{ border: "1px solid var(--color-border)" }}
-                        >
-                          <p
-                            className="text-xs font-semibold uppercase mb-2"
-                            style={{ color: "var(--color-text-secondary)" }}
-                          >
-                            Shared Residents
-                          </p>
-                          <p className="text-3xl font-bold" style={{ color: "var(--color-text)" }}>
-                            {demographics.summary.shared_user_count}
-                          </p>
-                        </div>
-
-                        <div
-                          className="card p-6"
-                          style={{ border: "1px solid var(--color-border)" }}
-                        >
-                          <p
-                            className="text-xs font-semibold uppercase mb-2"
-                            style={{ color: "var(--color-text-secondary)" }}
-                          >
-                            Shared RSVPs
-                          </p>
-                          <p className="text-3xl font-bold" style={{ color: "var(--color-text)" }}>
-                            {demographics.summary.shared_rsvp_count}
-                          </p>
-                        </div>
-
-                        <div
-                          className="card p-6"
-                          style={{ border: "1px solid var(--color-border)" }}
-                        >
-                          <p
-                            className="text-xs font-semibold uppercase mb-2"
-                            style={{ color: "var(--color-text-secondary)" }}
-                          >
-                            Events with Data
-                          </p>
-                          <p className="text-3xl font-bold" style={{ color: "var(--color-text)" }}>
-                            {demographics.summary.shared_event_count}
-                          </p>
-                        </div>
-
-                        <a
-                          href={demographics_export_href}
-                          className="card p-6 flex items-center justify-center cursor-pointer no-underline transition-opacity hover:opacity-90"
-                          style={{
-                            border: "1px solid var(--color-border)",
-                            background: "var(--color-primary)",
-                          }}
-                        >
-                          <div className="text-center">
-                            <Download size={20} style={{ color: "white", margin: "0 auto 8px" }} />
-                            <p className="text-sm font-medium" style={{ color: "white" }}>
-                              Download CSV
-                            </p>
-                          </div>
-                        </a>
-                      </div>
-
-                      {/* Demographic Breakdowns */}
-                      <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-6">
-                        {BREAKDOWN_CARD_FIELDS.slice(0, 3).map((field) => {
-                          const items = demographics.breakdowns[field.key].slice(0, 5);
-                          return (
-                            <div
-                              key={field.key}
-                              className="card p-6"
-                              style={{ border: "1px solid var(--color-border)" }}
-                            >
-                              <h3
-                                className="text-sm font-semibold mb-4"
-                                style={{ color: "var(--color-text)" }}
-                              >
-                                {auth_t(field.label_key)}
-                              </h3>
-                              <div className="space-y-3">
-                                {items.map((item) => (
-                                  <div
-                                    key={`${field.key}-${item.value || "empty"}`}
-                                    className="flex items-center justify-between"
-                                  >
-                                    <span
-                                      className="text-sm"
-                                      style={{ color: "var(--color-text-secondary)" }}
-                                    >
-                                      {item.value || t("analytics_demographics_not_provided")}
-                                    </span>
-                                    <div className="flex items-center gap-2">
-                                      <div
-                                        className="h-1.5 rounded-full"
-                                        style={{
-                                          width: `${Math.max(30, item.percentage * 2)}px`,
-                                          background: "var(--color-primary)",
-                                        }}
-                                      />
-                                      <span
-                                        className="text-xs font-medium w-12 text-right"
-                                        style={{ color: "var(--color-text)" }}
-                                      >
-                                        {item.percentage}%
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-6">
-                        {BREAKDOWN_CARD_FIELDS.slice(3).map((field) => {
-                          const items = demographics.breakdowns[field.key].slice(0, 5);
-                          return (
-                            <div
-                              key={field.key}
-                              className="card p-6"
-                              style={{ border: "1px solid var(--color-border)" }}
-                            >
-                              <h3
-                                className="text-sm font-semibold mb-4"
-                                style={{ color: "var(--color-text)" }}
-                              >
-                                {auth_t(field.label_key)}
-                              </h3>
-                              <div className="space-y-3">
-                                {items.map((item) => (
-                                  <div
-                                    key={`${field.key}-${item.value || "empty"}`}
-                                    className="flex items-center justify-between"
-                                  >
-                                    <span
-                                      className="text-sm"
-                                      style={{ color: "var(--color-text-secondary)" }}
-                                    >
-                                      {item.value || t("analytics_demographics_not_provided")}
-                                    </span>
-                                    <div className="flex items-center gap-2">
-                                      <div
-                                        className="h-1.5 rounded-full"
-                                        style={{
-                                          width: `${Math.max(30, item.percentage * 2)}px`,
-                                          background: "var(--color-primary)",
-                                        }}
-                                      />
-                                      <span
-                                        className="text-xs font-medium w-12 text-right"
-                                        style={{ color: "var(--color-text)" }}
-                                      >
-                                        {item.percentage}%
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {/* Children Statistics */}
-                      <div className="card p-6" style={{ border: "1px solid var(--color-border)" }}>
-                        <h3
-                          className="text-sm font-semibold mb-4"
-                          style={{ color: "var(--color-text)" }}
-                        >
-                          {t("analytics_children_title")}
-                        </h3>
-                        <div className="grid grid-cols-1 @sm:grid-cols-3 gap-4">
-                          <div
-                            className="p-4 rounded-lg"
-                            style={{
-                              background: "var(--color-surface)",
-                              border: "1px solid var(--color-border)",
-                            }}
-                          >
-                            <p
-                              className="text-xs font-semibold uppercase mb-2"
-                              style={{ color: "var(--color-text-secondary)" }}
-                            >
-                              {auth_t("children_under_5_count")}
-                            </p>
-                            <p className="text-2xl font-bold" style={{ color: "var(--color-text)" }}>
-                              {demographics.children.under_5_total}
-                            </p>
-                          </div>
-
-                          <div
-                            className="p-4 rounded-lg"
-                            style={{
-                              background: "var(--color-surface)",
-                              border: "1px solid var(--color-border)",
-                            }}
-                          >
-                            <p
-                              className="text-xs font-semibold uppercase mb-2"
-                              style={{ color: "var(--color-text-secondary)" }}
-                            >
-                              {auth_t("children_5_to_18_count")}
-                            </p>
-                            <p className="text-2xl font-bold" style={{ color: "var(--color-text)" }}>
-                              {demographics.children.age_5_to_18_total}
-                            </p>
-                          </div>
-
-                          <div
-                            className="p-4 rounded-lg"
-                            style={{
-                              background: "var(--color-surface)",
-                              border: "1px solid var(--color-border)",
-                            }}
-                          >
-                            <p
-                              className="text-xs font-semibold uppercase mb-2"
-                              style={{ color: "var(--color-text-secondary)" }}
-                            >
-                              {auth_t("children_over_18_count")}
-                            </p>
-                            <p className="text-2xl font-bold" style={{ color: "var(--color-text)" }}>
-                              {demographics.children.over_18_total}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <div
-                      className="card p-6 text-center"
-                      style={{ border: "1px solid var(--color-border)" }}
-                    >
-                      <p style={{ color: "var(--color-text-secondary)" }}>
-                        {t("analytics_demographics_empty")}
-                      </p>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div
-                  className="card p-6 text-center"
-                  style={{ border: "1px solid var(--color-border)" }}
-                >
-                  <p style={{ color: "var(--color-text-secondary)" }}>
-                    Demographic data is only available for providers.
-                  </p>
-                </div>
-              )}
-            </div>
+            <DemographicsAnalyticsPanel
+              demographics={demographics}
+              loading={demographicsLoading}
+              error={demographicsError}
+              export_href={demographics_export_href}
+              activity_export_href={activity_export_href}
+              is_admin={is_admin}
+            />
           )}
 
           {/* Events Tab */}

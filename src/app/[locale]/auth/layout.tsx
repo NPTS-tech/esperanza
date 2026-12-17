@@ -39,8 +39,18 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             <main className="w-full max-w-md">{children}</main>
 
             {/* Footer */}
-            <footer className="mt-10 text-xs" style={{ color: "var(--color-text-secondary)" }}>
-            © 2026 Esperanza Community Services
+            <footer className="mt-10 text-xs flex items-center gap-3" style={{ color: "var(--color-text-secondary)" }}>
+                <span>© 2026 Esperanza Community Services</span>
+                <span aria-hidden="true">·</span>
+                <a
+                    href="https://npts.tech/privacy/esperanza"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:underline"
+                    style={{ color: "var(--color-primary)" }}
+                >
+                    Privacy Policy
+                </a>
             </footer>
         </div>
     );

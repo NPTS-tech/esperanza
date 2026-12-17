@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth";
-import { get_provider_demographics_analytics } from "@/lib/provider_demographics_analytics";
+import {
+  get_admin_demographics_analytics,
+  get_provider_demographics_analytics,
+} from "@/lib/provider_demographics_analytics";
 import { provider_demographics_query_schema } from "@/lib/validators/analytics";
 
 export async function GET(request: NextRequest) {
@@ -11,9 +14,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (session.user.role !== "PROVIDER") {
+    const role = session.user.role;
+    if (role !== "PROVIDER" && role !== "ADMIN") {
       return NextResponse.json(
-        { error: "Only providers can access demographic analytics" },
+        { error: "Only providers and admins can access demographic analytics" },
         { status: 403 },
       );
     }
@@ -32,11 +36,17 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const analytics = await get_provider_demographics_analytics({
-      provider_id: session.user.id,
-      start_date: parsed.data.start_date,
-      end_date: parsed.data.end_date,
-    });
+    const analytics =
+      role === "ADMIN"
+        ? await get_admin_demographics_analytics({
+            start_date: parsed.data.start_date,
+            end_date: parsed.data.end_date,
+          })
+        : await get_provider_demographics_analytics({
+            provider_id: session.user.id,
+            start_date: parsed.data.start_date,
+            end_date: parsed.data.end_date,
+          });
 
     return NextResponse.json(analytics, {
       headers: {

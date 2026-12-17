@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth";
-import { get_provider_demographics_analytics } from "@/lib/provider_demographics_analytics";
+import {
+  get_admin_demographics_analytics,
+  get_provider_demographics_analytics,
+} from "@/lib/provider_demographics_analytics";
 import { provider_demographics_query_schema } from "@/lib/validators/analytics";
 
 function escape_csv_value(value: string | number | undefined) {
@@ -24,14 +27,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (session.user.role !== "PROVIDER") {
+    const role = session.user.role;
+    if (role !== "PROVIDER" && role !== "ADMIN") {
       return NextResponse.json(
-        { error: "Only providers can export demographic analytics" },
+        { error: "Only providers and admins can export demographic analytics" },
         { status: 403 },
       );
     }
 
     const { searchParams } = new URL(request.url);
+    const export_type = searchParams.get("type");
     const raw_params = Object.fromEntries(searchParams.entries());
     const parsed = provider_demographics_query_schema.safeParse(raw_params);
 
@@ -45,11 +50,37 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const analytics = await get_provider_demographics_analytics({
-      provider_id: session.user.id,
-      start_date: parsed.data.start_date,
-      end_date: parsed.data.end_date,
-    });
+    const analytics =
+      role === "ADMIN"
+        ? await get_admin_demographics_analytics({
+            start_date: parsed.data.start_date,
+            end_date: parsed.data.end_date,
+          })
+        : await get_provider_demographics_analytics({
+            provider_id: session.user.id,
+            start_date: parsed.data.start_date,
+            end_date: parsed.data.end_date,
+          });
+
+    const date_stamp = new Date().toISOString().slice(0, 10);
+    const prefix = role === "ADMIN" ? "platform" : "provider";
+
+    if (export_type === "activity") {
+      const headers = ["date", "resident_signups", "event_rsvps"];
+      const rows = analytics.daily_activity.map((row) =>
+        [row.date, row.signup_count, row.rsvp_count]
+          .map(escape_csv_value)
+          .join(","),
+      );
+      const csv = `${headers.join(",")}\n${rows.join("\n")}`;
+      return new Response(`\uFEFF${csv}`, {
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${prefix}-signups-rsvps-${date_stamp}.csv"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
 
     const headers = [
       "row_number",
@@ -94,9 +125,7 @@ export async function GET(request: NextRequest) {
     );
 
     const csv = `${headers.join(",")}\n${rows.join("\n")}`;
-    const filename = `provider-demographics-${new Date()
-      .toISOString()
-      .slice(0, 10)}.csv`;
+    const filename = `${prefix}-demographics-${date_stamp}.csv`;
 
     return new Response(`\uFEFF${csv}`, {
       headers: {
