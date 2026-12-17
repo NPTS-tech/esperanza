@@ -187,7 +187,12 @@ async function send_fcm(device_token: string, payload: NativePayload): Promise<N
                 data: payload.url ? { url: payload.url } : undefined,
                 android: {
                     priority: "high",
-                    notification: payload.tag ? { tag: payload.tag } : undefined,
+                    // Channel is created by the app (NativeMobileBridge); icon and colour
+                    // come from the manifest defaults.
+                    notification: {
+                        channel_id: "event_reminders",
+                        ...(payload.tag ? { tag: payload.tag } : {}),
+                    },
                 },
             },
         }),

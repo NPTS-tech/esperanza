@@ -31,6 +31,23 @@ async function get_registration() {
     return (await navigator.serviceWorker.getRegistration()) ?? null;
 }
 
+// register() resolves before the OS answers; the token or the failure arrives as an
+// event. NativeMobileBridge saves the token; here we only wait to learn which it was.
+async function register_native(): Promise<boolean> {
+    return new Promise((resolve) => {
+        const handles: Promise<{ remove: () => Promise<void> }>[] = [];
+        const done = (ok: boolean) => {
+            clearTimeout(timer);
+            handles.forEach((h) => void h.then((x) => x.remove()));
+            resolve(ok);
+        };
+        const timer = setTimeout(() => done(false), 15_000);
+        handles.push(PushNotifications.addListener("registration", () => done(true)));
+        handles.push(PushNotifications.addListener("registrationError", () => done(false)));
+        PushNotifications.register().catch(() => done(false));
+    });
+}
+
 async function post_subscription(sub: PushSubscription) {
     const res = await fetch("/api/push/subscribe", {
         method: "POST",
@@ -60,8 +77,7 @@ export function ReminderSettings({
                 const { receive } = await PushNotifications.checkPermissions();
                 if (receive === "granted") {
                     // Re-register so the token is saved for whoever is signed in now.
-                    await PushNotifications.register().catch(() => {});
-                    return set_device("on");
+                    return set_device((await register_native()) ? "on" : "off");
                 }
                 return set_device(receive === "denied" ? "blocked" : "off");
             }
@@ -104,7 +120,11 @@ export function ReminderSettings({
                 set_device(receive === "denied" ? "blocked" : "off");
                 return;
             }
-            await PushNotifications.register();
+            if (!(await register_native())) {
+                set_device("off");
+                on_result(false);
+                return;
+            }
             set_device("on");
             on_result(true);
         } catch {

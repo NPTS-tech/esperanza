@@ -37,6 +37,10 @@ App setup:
   `google-services.json` in `android/app/` (or the `GOOGLE_SERVICES_JSON` secret,
   base64). The release workflow fails without it, because `register()` crashes
   when Firebase isn't configured.
+- **Android display:** reminders use the `event_reminders` channel (high importance,
+  created at startup by `NativeMobileBridge`), the `ic_stat_notification` sprout
+  icon and the brand colour, all set as FCM defaults in `AndroidManifest.xml`.
+  With the app open, the push plugin shows them itself (`presentationOptions`).
 
 ## Approach
 
