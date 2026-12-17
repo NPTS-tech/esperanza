@@ -50,6 +50,8 @@ export default async function AdminUsersPage() {
         subtitle={t_admin("subtitle")}
         user_management={t_admin("user_management")}
         total_users={t_admin("total_users")}
+        total_residents={t_admin("total_residents")}
+        residents_anonymized_note={t_admin("residents_anonymized_note")}
         email={t_admin("email")}
         role={t_admin("role")}
         created={t_admin("created")}

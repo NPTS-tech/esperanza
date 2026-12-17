@@ -917,6 +917,18 @@ export function ProfileClient({
                             </span>
                         </span>
                     </label>
+
+                    <div className="pt-2 border-t" style={{ borderColor: "var(--color-border)" }}>
+                        <a
+                            href="https://npts.tech/privacy/esperanza"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm font-medium hover:underline"
+                            style={{ color: "var(--color-primary)" }}
+                        >
+                            {t("privacy_policy_link")}
+                        </a>
+                    </div>
                 </div>
 
                 <ReminderSettings

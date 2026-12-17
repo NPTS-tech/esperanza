@@ -125,8 +125,27 @@ export async function GET(request: NextRequest) {
         }
 
         const { page, limit, role, search } = parsed.data;
-        const where: Prisma.UserWhereInput = {};
-        if (role) where.role = role;
+        const staff_roles = ["PROVIDER", "ADMIN"] as const;
+        const resident_count = await db.user.count({ where: { role: "USER" } });
+
+        // Individual resident (USER) accounts are anonymized from admins; only
+        // PROVIDER and ADMIN accounts are listed in user management.
+        if (role === "USER") {
+            return NextResponse.json({
+                users: [],
+                resident_count,
+                pagination: {
+                    page,
+                    limit,
+                    total: 0,
+                    total_pages: 0,
+                },
+            });
+        }
+
+        const where: Prisma.UserWhereInput = {
+            role: role ? role : { in: [...staff_roles] },
+        };
         if (search) {
             where.email = { contains: search };
         }
@@ -142,19 +161,7 @@ export async function GET(request: NextRequest) {
                     email: true,
                     role: true,
                     language_pref: true,
-                    consented_at: true,
                     created_at: true,
-                    demographics: {
-                        select: {
-                            race: true,
-                            gender: true,
-                            age: true,
-                            county: true,
-                        },
-                    },
-                    _count: {
-                        select: { rsvps: true },
-                    },
                 },
             }),
             db.user.count({ where }),
@@ -162,6 +169,7 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json({
             users,
+            resident_count,
             pagination: {
                 page,
                 limit,

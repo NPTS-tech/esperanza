@@ -19,8 +19,6 @@ import {
 import type { EventData } from "@/components/event_card";
 
 interface RsvpData {
-  id: string;
-  user_id: string;
   created_at: string;
 }
 
@@ -503,9 +501,9 @@ export default function EventAnalyticsPage() {
               </p>
             ) : (
               <div className="space-y-2">
-                {data.recent_rsvps.map((rsvp) => (
+                {data.recent_rsvps.map((rsvp, idx) => (
                   <div
-                    key={rsvp.id}
+                    key={`${rsvp.created_at}-${idx}`}
                     className="flex items-center justify-between rounded-lg px-3 py-2"
                     style={{
                       border: "1px solid var(--color-border)",
