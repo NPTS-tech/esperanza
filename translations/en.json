@@ -339,6 +339,7 @@
         "reminder_push_on_device": "On for this device.",
         "reminder_push_enable_device": "Turn on for this device",
         "reminder_push_blocked": "Notifications are blocked for this site. Allow them in your browser settings.",
+        "reminder_push_blocked_app": "Notifications are turned off for Esperanza. Turn them on in your phone's Settings.",
         "reminder_push_unsupported": "Not available in this browser. On iPhone, add Esperanza to your Home Screen first.",
         "reminder_email": "Email",
         "reminder_lead": "Remind me",
