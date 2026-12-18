@@ -79,7 +79,7 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
   const [create_username, set_create_username] = useState("");
   const [create_email, set_create_email] = useState("");
   const [create_password, set_create_password] = useState("");
-  const [create_role, set_create_role] = useState<"USER" | "PROVIDER">(
+  const [create_role, set_create_role] = useState<"PROVIDER" | "ADMIN">(
     "PROVIDER",
   );
   const [create_language, set_create_language] = useState<"en" | "es">("en");
@@ -300,11 +300,12 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
               id="create-user-role"
               value={create_role}
               onChange={(e) =>
-                set_create_role(e.target.value as "USER" | "PROVIDER")
+                set_create_role(e.target.value as "PROVIDER" | "ADMIN")
               }
               className="select"
             >
               <option value="PROVIDER">{props.role_provider}</option>
+              <option value="ADMIN">{props.role_admin}</option>
             </Select>
           </div>
           <div>
@@ -507,7 +508,6 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
                         className="select text-sm"
                         style={{ width: "auto", minWidth: 100 }}
                       >
-                        <option value="USER">{props.role_user}</option>
                         <option value="PROVIDER">{props.role_provider}</option>
                         <option value="ADMIN">{props.role_admin}</option>
                       </Select>
