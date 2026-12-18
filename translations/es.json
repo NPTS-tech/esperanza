@@ -271,7 +271,7 @@
         "create_user_title": "Crear Usuario",
         "username_label": "Nombre de usuario",
         "email_label": "Correo electrónico",
-        "password_label": "Contraseña",
+        "password_label": "Contraseña (no podrás ver esto de nuevo. El usuario puede cambiar su contraseña más tarde)",
         "role_label": "Rol",
         "language_label": "Preferencia de idioma",
         "cancel": "Cancelar",
