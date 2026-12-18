@@ -40,7 +40,8 @@ Run `python3 metadata/check_lengths.py` after editing listing text. The listing 
    Then in Play Console → **Users and permissions**, invite the service account email and grant it release and store listing permissions for this app.
 4. **First upload by hand.** Download the `app-release-aab` artifact from a release run and upload it to **Internal testing** in Play Console. Play's API may refuse uploads to an app that has no release yet.
 5. **Console-only forms:** content rating questionnaire, target audience, ads declaration, app access (give the demo login), data safety. Answers are drafted in `metadata/privacy_and_compliance.md`.
-6. **Testing requirement.** A personal developer account must run a closed test with at least 12 testers for 14 days before production access. An organization account skips this.
+6. **Push notifications.** Add an Android app `tech.npts.esperanza` to a Firebase project, download `google-services.json` and commit it to `android/app/` (or `base64 -w0 google-services.json | gh secret set GOOGLE_SERVICES_JSON`). Give the server a service account key as `FCM_SERVICE_ACCOUNT_JSON`. See `PUSH_NOTIFICATIONS.md`.
+7. **Testing requirement.** A personal developer account must run a closed test with at least 12 testers for 14 days before production access. An organization account skips this.
 
 GitHub secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (all set), `PLAY_STORE_JSON_KEY`.
 
@@ -51,7 +52,7 @@ While the app is still a draft in Play Console, releases upload with status `dra
 ## 3. Apple: one-time setup
 
 1. **App Store Connect API key.** App Store Connect → Users and Access → Integrations → App Store Connect API. Create a key with the **Admin** role, because `match` must create certificates. Download the `.p8` and note the Key ID and Issuer ID.
-2. **Register the App ID** `tech.npts.esperanza` in the Apple Developer portal (Identifiers).
+2. **Register the App ID** `tech.npts.esperanza` in the Apple Developer portal (Identifiers), with the **Push Notifications** capability turned on. Then create an APNs auth key (Keys → +, Apple Push Notifications service) and give the server `APNS_KEY_ID`, `APNS_TEAM_ID` and `APNS_KEY`. See `PUSH_NOTIFICATIONS.md`.
 3. **Create the app record** in App Store Connect (My Apps → +) with that bundle ID.
 4. **Signing storage for match.** Create an empty **private** GitHub repo, for example `NPTS-tech/esperanza-signing`. match stores the certificate and profile there, encrypted with `MATCH_PASSWORD`.
 5. **Set the secrets:**

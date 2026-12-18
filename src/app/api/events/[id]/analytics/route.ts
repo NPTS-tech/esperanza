@@ -305,16 +305,23 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       where: { event_id: id },
       orderBy: { created_at: "asc" },
       select: {
-        id: true,
-        user_id: true,
         created_at: true,
+        user_id: true,
         user: {
           select: {
+            role: true,
+            share_with_providers: true,
             demographics: true,
           },
         },
       },
     });
+
+    const demographic_rsvps = rsvps.filter(
+      (r) =>
+        r.user.role === "USER" &&
+        (role === "ADMIN" || r.user.share_with_providers),
+    );
 
     const event_created_at = new Date(event.created_at);
     const event_start_time = new Date(event.start_time);
@@ -329,9 +336,12 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
     const hourly_trend = build_hourly_trend(rsvps.map((item) => item.created_at));
 
-    const demographics = build_demographic_breakdowns(rsvps);
-    const family_stats = build_family_statistics(rsvps);
-    const top_cohorts = build_top_cohorts(rsvps, rsvps.length);
+    const demographics = build_demographic_breakdowns(demographic_rsvps);
+    const family_stats = build_family_statistics(demographic_rsvps);
+    const top_cohorts = build_top_cohorts(
+      demographic_rsvps,
+      demographic_rsvps.length || 1,
+    );
     const repeat_stats = calculate_repeat_attendees(rsvps, id);
 
     const recent_rsvps = rsvps.slice(-10).reverse();
@@ -344,9 +354,9 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       ) + 1,
     );
 
-    // Calculate unique attendees and those with demographics data
+    // Calculate unique attendees and those with shareable demographics data
     const unique_attendees = new Set(rsvps.map((r) => r.user_id)).size;
-    const with_demographics = rsvps.filter((r) => r.user.demographics).length;
+    const with_demographics = demographic_rsvps.filter((r) => r.user.demographics).length;
 
     return NextResponse.json(
       {
@@ -367,8 +377,6 @@ export async function GET(_request: NextRequest, context: RouteContext) {
         top_cohorts,
         repeat_attendance: repeat_stats,
         recent_rsvps: recent_rsvps.map((r) => ({
-          id: r.id,
-          user_id: r.user_id,
           created_at: r.created_at.toISOString(),
         })),
       },

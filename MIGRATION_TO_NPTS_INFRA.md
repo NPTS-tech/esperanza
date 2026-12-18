@@ -272,15 +272,22 @@ deploy. Disable it so prod does **not** get demo creds on a public URL:
 gh variable delete SEED_MIGRATION -R NPTS-tech/esperanza    # or set it to false
 ```
 
-### 8.3 Create a real prod admin (replaces the `admin123` seed)
-With seeding off, the prod DB has schema but no users. Pick one:
-- **Register + promote:** register via the live site (creates a `USER`), then flip that
-  row to `role = "ADMIN"` in `/efs/prod.db` (one-off via a Lambda/SSM exec, or a small
-  admin-bootstrap script run through the migration Lambda).
-- **One-off admin seed:** a prod-only seed that creates a single admin from
-  `ADMIN_EMAIL`/`ADMIN_PASSWORD` env vars (no demo data), run once.
-
-Decide this before launch — don't ship `admin123`.
+### 8.3 Bootstrap the initial prod admin (replaces the `admin123` seed)
+With seeding off on `prod`, set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD_HASH`
+in `env/esperanza.env` before uploading it to S3. Generate the Better Auth `scrypt` hash
+locally so no plaintext password is stored in S3:
+```bash
+pnpm exec tsx -e 'import("better-auth/crypto").then(async m => console.log(await m.hashPassword(process.argv[1])))' 'your-strong-password'
+```
+Then add to `env/esperanza.env`:
+```dotenv
+BOOTSTRAP_ADMIN_EMAIL=admin@npts.tech
+BOOTSTRAP_ADMIN_PASSWORD_HASH=<salt:hash printed above>
+```
+On server startup (`src/instrumentation.ts` → `src/lib/bootstrap_admin.ts`), if `0` `ADMIN`
+users exist in `/efs/prod.db`, Esperanza creates this `ADMIN` account automatically. Once an
+admin exists, subsequent restarts are a no-op (and you can create additional admins directly
+in `/admin/users` → **Create User**).
 
 ### 8.4 Enable the prod ECS service
 In `infra/projects.auto.tfvars`, remove `disable_prod = true` from the esperanza entry

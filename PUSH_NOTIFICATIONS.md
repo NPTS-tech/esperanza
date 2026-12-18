@@ -8,6 +8,40 @@ passed to the client as a prop, so no build arg is needed. Step 6 is not built;
 instead the Profile page re-posts the current subscription on each visit.
 Senders: `src/lib/reminders.ts`. Env vars: see `.env.example`.
 
+## Native apps (APNs / FCM)
+
+The Capacitor apps can't use Web Push, so they register a native device token
+instead. Flow: Profile → Event Reminders asks for permission and calls
+`PushNotifications.register()`; `NativeMobileBridge` posts the token to
+`/api/push/native`, stored in `push_subscriptions` as `native://<platform>/<token>`.
+`send_push` routes those rows to `src/lib/native_push.ts` and prunes dead tokens.
+
+Server env vars (each platform is off until set):
+
+| Var | Value |
+|---|---|
+| `APNS_KEY_ID` | Key ID of an APNs auth key (Apple Developer → Keys, "Apple Push Notifications service") |
+| `APNS_TEAM_ID` | 10-character Apple Team ID |
+| `APNS_KEY` | The `.p8` contents, as PEM or base64 |
+| `APNS_BUNDLE_ID` | Optional, default `tech.npts.esperanza` |
+| `FCM_SERVICE_ACCOUNT_JSON` | Firebase service account JSON (raw or base64) with the Firebase Cloud Messaging API enabled |
+
+APNs is tried on production first, then sandbox, so TestFlight/App Store and
+Xcode debug builds both work against one server.
+
+App setup:
+- **iOS:** enable Push Notifications on the `tech.npts.esperanza` App ID *before*
+  match creates the App Store profile (or re-run match with `create_signing`).
+  `App.entitlements` carries `aps-environment`; export sets it to production.
+- **Android:** add the app to a Firebase project and put its
+  `google-services.json` in `android/app/` (or the `GOOGLE_SERVICES_JSON` secret,
+  base64). The release workflow fails without it, because `register()` crashes
+  when Firebase isn't configured.
+- **Android display:** reminders use the `event_reminders` channel (high importance,
+  created at startup by `NativeMobileBridge`), the `ic_stat_notification` sprout
+  icon and the brand colour, all set as FCM defaults in `AndroidManifest.xml`.
+  With the app open, the push plugin shows them itself (`presentationOptions`).
+
 ## Approach
 
 **Web Push + VAPID**, server-side via the [`web-push`](https://www.npmjs.com/package/web-push)

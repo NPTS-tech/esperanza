@@ -14,6 +14,8 @@ export type AdminUsersDashboardProps = {
   subtitle: string;
   user_management: string;
   total_users: string;
+  total_residents: string;
+  residents_anonymized_note: string;
   email: string;
   role: string;
   created: string;
@@ -50,19 +52,9 @@ export type AdminUsersDashboardProps = {
 type ApiUser = {
   id: string;
   email: string;
-  role: "USER" | "PROVIDER" | "ADMIN";
+  role: "PROVIDER" | "ADMIN";
   language_pref: string;
-  consented_at: string | null;
   created_at: string;
-  demographics: {
-    race: string | null;
-    gender: string | null;
-    age: number | null;
-    county: string | null;
-  } | null;
-  _count: {
-    rsvps: number;
-  };
 };
 
 
@@ -72,6 +64,7 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
   const [users_loading, set_users_loading] = useState(true);
   const [users_error, set_users_error] = useState<string | null>(null);
   const [users_total, set_users_total] = useState(0);
+  const [resident_count, set_resident_count] = useState(0);
   const [user_search, set_user_search] = useState("");
   const [user_role_filter, set_user_role_filter] = useState<string>("");
   const [role_action_loading_id, set_role_action_loading_id] = useState<
@@ -86,7 +79,7 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
   const [create_username, set_create_username] = useState("");
   const [create_email, set_create_email] = useState("");
   const [create_password, set_create_password] = useState("");
-  const [create_role, set_create_role] = useState<"USER" | "PROVIDER">(
+  const [create_role, set_create_role] = useState<"PROVIDER" | "ADMIN">(
     "PROVIDER",
   );
   const [create_language, set_create_language] = useState<"en" | "es">("en");
@@ -107,6 +100,7 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
       const data = await res.json();
       set_users(data.users);
       set_users_total(data.pagination.total);
+      set_resident_count(data.resident_count ?? 0);
     } catch {
       set_users_error(props.error_loading_users);
     } finally {
@@ -306,12 +300,12 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
               id="create-user-role"
               value={create_role}
               onChange={(e) =>
-                set_create_role(e.target.value as "USER" | "PROVIDER")
+                set_create_role(e.target.value as "PROVIDER" | "ADMIN")
               }
               className="select"
             >
               <option value="PROVIDER">{props.role_provider}</option>
-              <option value="USER">{props.role_user}</option>
+              <option value="ADMIN">{props.role_admin}</option>
             </Select>
           </div>
           <div>
@@ -358,29 +352,56 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
         </form>
       </Modal>
 
-      <div className="card p-4">
-        <div className="flex items-center justify-between gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="card p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Users size={20} style={{ color: "var(--color-primary)" }} />
+              <div>
+                <p
+                  className="text-xs font-medium"
+                  style={{ color: "var(--color-text-secondary)" }}
+                >
+                  {props.total_users}
+                </p>
+                <p
+                  className="text-xl font-bold"
+                  style={{ color: "var(--color-text)" }}
+                >
+                  {users_total}
+                </p>
+              </div>
+            </div>
+            <Button onClick={() => set_create_modal_open(true)}>
+              <UserPlus size={16} aria-hidden="true" />
+              {props.create_user}
+            </Button>
+          </div>
+        </div>
+        <div className="card p-4">
           <div className="flex items-center gap-3">
-            <Users size={20} style={{ color: "var(--color-primary)" }} />
+            <Users size={20} style={{ color: "var(--color-accent)" }} />
             <div>
               <p
                 className="text-xs font-medium"
                 style={{ color: "var(--color-text-secondary)" }}
               >
-                {props.total_users}
+                {props.total_residents}
               </p>
               <p
                 className="text-xl font-bold"
                 style={{ color: "var(--color-text)" }}
               >
-                {users_total}
+                {resident_count}
+              </p>
+              <p
+                className="text-xs mt-0.5"
+                style={{ color: "var(--color-text-secondary)" }}
+              >
+                {props.residents_anonymized_note}
               </p>
             </div>
           </div>
-          <Button onClick={() => set_create_modal_open(true)}>
-            <UserPlus size={16} aria-hidden="true" />
-            {props.create_user}
-          </Button>
         </div>
       </div>
 
@@ -406,7 +427,6 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
             style={{ width: "auto", minWidth: 140 }}
           >
             <option value="">{props.filter_all_roles}</option>
-            <option value="USER">{props.role_user}</option>
             <option value="PROVIDER">{props.role_provider}</option>
             <option value="ADMIN">{props.role_admin}</option>
           </Select>
@@ -462,18 +482,6 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
                     className="text-left text-xs font-semibold px-3 py-2"
                     style={{ color: "var(--color-text-secondary)" }}
                   >
-                    RSVPs
-                  </th>
-                  <th
-                    className="hidden @3xl:table-cell text-left text-xs font-semibold px-3 py-2"
-                    style={{ color: "var(--color-text-secondary)" }}
-                  >
-                    Age / County
-                  </th>
-                  <th
-                    className="text-left text-xs font-semibold px-3 py-2"
-                    style={{ color: "var(--color-text-secondary)" }}
-                  >
                     {props.actions}
                   </th>
                 </tr>
@@ -500,7 +508,6 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
                         className="select text-sm"
                         style={{ width: "auto", minWidth: 100 }}
                       >
-                        <option value="USER">{props.role_user}</option>
                         <option value="PROVIDER">{props.role_provider}</option>
                         <option value="ADMIN">{props.role_admin}</option>
                       </Select>
@@ -510,29 +517,6 @@ export function AdminUsersDashboard(props: AdminUsersDashboardProps) {
                       style={{ color: "var(--color-text-secondary)" }}
                     >
                       {format_date_parts(u.created_at, locale).date}
-                    </td>
-                    <td
-                      className="px-3 py-2 text-sm"
-                      style={{ color: "var(--color-text-secondary)" }}
-                    >
-                      {u._count.rsvps}
-                    </td>
-                    <td
-                      className="hidden @3xl:table-cell px-3 py-2 text-xs whitespace-nowrap"
-                      style={{ color: "var(--color-text-secondary)" }}
-                    >
-                      {u.demographics &&
-                      (u.demographics.age != null ||
-                        u.demographics.county)
-                        ? [
-                            u.demographics.age != null
-                              ? `Age ${u.demographics.age}`
-                              : "",
-                            u.demographics.county ?? "",
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")
-                        : "—"}
                     </td>
                     <td className="px-3 py-2">
                       <button
